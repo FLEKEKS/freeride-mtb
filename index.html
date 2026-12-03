@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101923">
 <link rel="manifest" href="./manifest.json">
-<title>Freeride MTB — FROG SWAMP V73 MATCHED FRAME SET</title>
+<title>Freeride MTB — FROG SWAMP V75 PHYSICS OVERHAUL</title>
 <style>
 :root{--gold:#ffbd4a;--glass:rgba(8,19,30,.82);--line:#ffffff35}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111c28;color:#fff;font-family:system-ui,Arial,sans-serif;touch-action:none;overscroll-behavior:none}
@@ -35,7 +35,7 @@
 @keyframes frogIn{from{opacity:0;transform:translateY(18px) scale(.7) rotate(-9deg)}to{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes splashLoad{to{width:100%}}
-/* V64: do not rotate the whole app in portrait; keep the viewport upright. */
+/* V75: precision suspension and handling overhaul; responsive upright gameplay. */
  
 .top{left:auto;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));justify-content:flex-end;gap:10px;pointer-events:none}
 .top .icon{pointer-events:auto}
@@ -373,7 +373,7 @@ const cv=document.getElementById("world"),ctx=cv.getContext("2d");
 let W,H,DPR;
 function resize(){DPR=Math.min(cfg.quality==="low"?1:cfg.quality==="medium"?1.5:2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR}
 addEventListener("resize",resize);resize();
-const G=1500,K=165,CD=15,S=30,BUMP=27,KB=5200,R=17,L=40,I=2000,AY=26,LEAN=24,MU=1.15,KT=14,MW=.12,FB=[520,380],SUB=1/240;
+const G=1450,K=178,CD=18,S=34,BUMP=24,KB=7200,R=18,L=43,I=2350,AY=26,LEAN=24,MU=1.22,KT=16,MW=.12,FB=[560,410],SUB=1/240;
 let segs,gen,B,score,best=0,texts,cam,near=[],maxY=1e9;
 let rnd=Math.random;
 
@@ -456,7 +456,7 @@ flat(180+rnd()*260);
 function reset(){
 newSeed();segs=[];gen={x:-500,y:300,last:{x:-500,y:300},first:true,s:0};
 ramp(800,0,0);ramp(200,0,0);
-B={x:0,y:232,vx:0,vy:0,a:0,w:0,c:[0,0],airT:0,rot:0,dir:0,thr:0,brk:0,rg:null,spin:0,spinW:0,dead:false,deadT:0,msg:"",en:100,stuck:0,u:[0,0],sp:[0,0],lean:0,cr:0,man:false,hopCooldown:0,hopLatch:false};
+B={x:0,y:232,vx:0,vy:0,a:0,w:0,c:[0,0],sc:[0,0],sv:[0,0],airT:0,rot:0,dir:0,thr:0,brk:0,rg:null,spin:0,spinW:0,dead:false,deadT:0,msg:"",en:100,stuck:0,u:[0,0],sp:[0,0],lean:0,cr:0,man:false,hopCooldown:0,hopLatch:false};
 score=0;texts=[];parts.length=0;cam={x:0,y:232};
 while(gen.x<2600)genMore();
 }
@@ -478,7 +478,7 @@ function step(dt){
 const c=Math.cos(B.a),sn=Math.sin(B.a),lx=[-L,L],ly=[0,0],dead=B.dead;
 const hopPressed=keys.hop&&!B.hopLatch;B.hopLatch=keys.hop;B.hopCooldown=Math.max(0,(B.hopCooldown||0)-dt);
 const tgt=dead?0:((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0));
-B.dir+=(tgt-B.dir)*Math.min(1,dt*(B.airT>0?25:6));B.lean+=(tgt-B.lean)*Math.min(1,dt*3.2);
+B.dir+=(tgt-B.dir)*Math.min(1,dt*(B.airT>0?28:7.5));B.lean+=(tgt-B.lean)*Math.min(1,dt*4.1);
 B.thr+=((!dead&&keys.ArrowUp?1:0)-B.thr)*Math.min(1,dt*6);
 B.brk+=((!dead&&keys.ArrowDown?1:0)-B.brk)*Math.min(1,dt*10);
 let ax=0,ay=G,al=0;const gr=[false,false],cs=[null,null];
@@ -488,12 +488,21 @@ for(let i=0;i<2;i++){
  const h=wheelContact(B.x+rx-sn*S,B.y+ry+c*S,R);
  let Ft=0,vt0=0;
  if(h){
-  const cosf=Math.max(.4,h.nx*sn-h.ny*c),comp=Math.min(60,h.pen/cosf);
+  const cosf=Math.max(.4,h.nx*sn-h.ny*c),comp=Math.min(S,h.pen/cosf);
+  // V75: each wheel now has its own suspension compression velocity.
+  // Compression damping resists hard hits; rebound damping keeps the wheel planted.
+  const previousCompression=B.sc[i]||0;
+  const suspensionVelocity=(comp-previousCompression)/Math.max(dt,1/240);
+  B.sc[i]=comp;B.sv[i]=suspensionVelocity;
   B.c[i]=comp;gr[i]=true;
   const s=Math.max(2,S-comp),wx=rx-sn*s,wy=ry+c*s;
   const vcx=B.vx-B.w*wy,vcy=B.vy+B.w*wx,cd=-(vcx*h.nx+vcy*h.ny);
-  let dmp=CD*(cd>0?.9:2.2)*cd*Math.min(1,comp/4);dmp=Math.max(-2200,Math.min(3200,dmp));let F=K*comp+.9*comp*comp+dmp;
-  if(comp>BUMP)F+=KB*(comp-BUMP);if(F<0)F=0;
+  let impactDamping=CD*(cd>0?.9:2.2)*cd*Math.min(1,comp/4);
+  impactDamping=Math.max(-2200,Math.min(3200,impactDamping));
+  const suspensionDamping=Math.max(-1900,Math.min(1900,12.5*suspensionVelocity));
+  let F=K*comp+.9*comp*comp+impactDamping+suspensionDamping;
+  if(comp>BUMP)F+=KB*(comp-BUMP);
+  F=Math.max(0,Math.min(14500,F));
   const t=[-h.ny,h.nx],vt=vcx*t[0]+vcy*t[1];vt0=vt;
   let lo=-MU*F;if(B.brk>.02)lo=Math.max(lo,-FB[i]*B.brk);
   Ft=Math.max(lo,Math.min(MU*F,KT*(B.u[i]-vt)));
@@ -506,7 +515,7 @@ for(let i=0;i<2;i++){
    const pop=Math.min(2100,(B.vx-210)*6.2*launchGrade);
    ax+=h.nx*pop;ay+=h.ny*pop;
   }
- }else B.c[i]=0;
+ }else{B.c[i]=0;B.sc[i]=Math.max(0,(B.sc[i]||0)-dt*105);B.sv[i]=-105;}
  let fd=0;if(i===0&&!dead){const staminaPower=.42+.58*(B.en/100);fd=1180*B.thr*staminaPower*Math.max(.28,1-B.u[0]/1250);if(B.stuck>.35)fd+=650}
  if(i===0&&B.thr>.02&&fd>0)B.en=Math.max(0,B.en-dt*1.6*B.thr);B.u[i]+=(fd-Ft)/MW*dt;
  if(h&&B.u[i]>vt0+50)B.u[i]=vt0+50;
@@ -517,7 +526,7 @@ B.spin=B.sp[0];
 if(!dead&&B.thr>.05)B.cr=(B.cr||0)+Math.max(gr[0]?B.u[0]/R*.45:5,3)*B.thr*dt;
 const air=!(gr[0]||gr[1]),any=cs[0]||cs[1];
 if(!dead){
- al+=B.dir*(air?45:6);
+ al+=B.dir*(air?52:7);
  if(air){if(tgt)B.man=true;
   let k=0;if(!B.man)k=1;else if(!tgt&&groundDist()<110)k=.6;
   if(k>0){const ga=groundAng(B.x+B.vx*.3),ta=ga===null?Math.max(-.5,Math.min(.5,Math.atan2(B.vy,B.vx))):Math.max(-.9,Math.min(.9,ga));al+=k*(norm(ta-B.a)*14-B.w*8)}
@@ -1139,7 +1148,7 @@ document.addEventListener("click",function(ev){
 $("best").textContent=getBest();document.querySelectorAll("[data-bike]").forEach(b=>b.classList.toggle("active",Number(b.dataset.bike)===selectedBike));saveCfg();reset();mode="splash";screens("splash");setTimeout(()=>{if(mode==="splash"){mode="menu";screens("menu")}},2400);last=performance.now();requestAnimationFrame(frame);
 if("serviceWorker"in navigator&&location.protocol.startsWith("http")){
  window.addEventListener("load",async()=>{try{
-  const reg=await navigator.serviceWorker.register("./sw.js?v=68-real-frame-art",{updateViaCache:"none"});
+  const reg=await navigator.serviceWorker.register("./sw.js?v=75-physics-overhaul",{updateViaCache:"none"});
   await reg.update();
   if(reg.waiting)reg.waiting.postMessage({type:"SKIP_WAITING"});
  }catch(e){console.warn("Service worker update failed",e)}});
