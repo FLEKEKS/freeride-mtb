@@ -1,11 +1,11 @@
 {
-  "name": "Freeride MTB V68 — Real Frame Models",
-  "short_name": "Freeride MTB V68",
+  "name": "Freeride MTB V76 — Trail Physics",
+  "short_name": "Freeride MTB V76",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
   "background_color": "#101923",
   "theme_color": "#101923",
-  "description": "New realistic Aggressive, Trail and Hardtail frame artwork."
+  "description": "Trail bike handling and suspension physics development build."
 }
