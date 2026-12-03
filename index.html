@@ -721,6 +721,9 @@ function drawBike(){
    const dx=-L-rearAxleX*scale,dy=sr-axleY*scale;
    ctx.drawImage(activeSprite,dx,dy,dw,dh);
  }
+ // Cover the static wheel artwork, then redraw wheels at live suspension positions.
+ ctx.fillStyle="#080b0e";ctx.beginPath();ctx.arc(rear[0],rear[1],R+2,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.arc(front[0],sf,R+2,0,Math.PI*2);ctx.fill();
  // Dynamic wheel overlays: spin, tread and braking visuals still follow physics.
  drawWheel(rear[0],rear[1]);drawWheel(front[0],sf);
  // Compact rider cockpit pose: both forearms finish on the shortened handlebar grips.
