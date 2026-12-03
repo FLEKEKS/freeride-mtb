@@ -35,7 +35,7 @@
 @keyframes frogIn{from{opacity:0;transform:translateY(18px) scale(.7) rotate(-9deg)}to{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes splashLoad{to{width:100%}}
-/* V75: precision suspension and handling overhaul; responsive upright gameplay. */
+/* V76: trail-bike physics refinement; nonlinear tire grip, rolling resistance, stable fixed substeps. */
  
 .top{left:auto;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));justify-content:flex-end;gap:10px;pointer-events:none}
 .top .icon{pointer-events:auto}
@@ -504,8 +504,15 @@ for(let i=0;i<2;i++){
   if(comp>BUMP)F+=KB*(comp-BUMP);
   F=Math.max(0,Math.min(14500,F));
   const t=[-h.ny,h.nx],vt=vcx*t[0]+vcy*t[1];vt0=vt;
-  let lo=-MU*F;if(B.brk>.02)lo=Math.max(lo,-FB[i]*B.brk);
-  Ft=Math.max(lo,Math.min(MU*F,KT*(B.u[i]-vt)));
+  // V76: nonlinear tire slip response. Grip builds progressively instead of
+  // switching abruptly at the old linear clamp; braking shares the same grip limit.
+  const gripLimit=MU*F;
+  const slipSpeed=B.u[i]-vt;
+  Ft=gripLimit*Math.tanh(slipSpeed/48);
+  if(B.brk>.02){
+   const brakeLimit=Math.min(gripLimit,FB[i]*B.brk);
+   Ft=Math.max(-brakeLimit,Ft);
+  }
   const px=wx-h.nx*R,py=wy-h.ny*R,fx=F*h.nx+Ft*t[0],fy=F*h.ny+Ft*t[1];
   ax+=fx;ay+=fy;al+=(px*fy-py*fx)/I;h.t=t;cs[i]=h;
   // Extra take-off response only while a wheel is actually on an uphill face.
@@ -551,7 +558,12 @@ if(!dead){
   if(Math.abs(rel)>1.48&&Math.hypot(B.vx,B.vy)>62)crash("Втрата рівноваги");
  }
 }
-const sp=Math.hypot(B.vx,B.vy);ax-=B.vx*sp*.00055;ay-=B.vy*sp*.00055;
+const sp=Math.hypot(B.vx,B.vy);
+ // V76: aerodynamic drag remains quadratic; add small rolling resistance only
+ // while a wheel is in contact so coasting speed decays naturally on the trail.
+ ax-=B.vx*sp*.00048;
+ ay-=B.vy*sp*.00048;
+ if(gr[0]||gr[1])ax-=Math.sign(B.vx)*Math.min(34,Math.abs(B.vx)*.075);
 B.vx+=ax*dt;B.vy+=ay*dt;
 if(hopPressed&&(gr[0]||gr[1])&&!dead&&B.hopCooldown<=0){
  // A short, controllable bunny-hop pulse; lean input still controls rotation.
